@@ -1,0 +1,6 @@
+{
+  "name": "Fableframe",
+  "description": "Create narrated 2D animated storybooks with customizable characters, multilingual voiceovers, file uploads, and MP4 video export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
