@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Copy, Plus, Trash2, Volume2 } from "lucide-react";
+import { Copy, Plus, Shuffle, Trash2, Volume2 } from "lucide-react";
 import {
   ACCESSORY_OPTIONS,
   HAIR_STYLE_OPTIONS,
@@ -19,11 +19,13 @@ import type {
   StoryMood,
   VoiceId,
 } from "../types";
+import { generateRandomCharacter, randomizeCharacterLook } from "../utils/randomizers";
 
 interface CharactersViewProps {
   characters: StoryCharacter[];
   onUpdateCharacter: (id: string, patch: Partial<StoryCharacter>) => void;
   onAddCharacter: () => void;
+  onAddSpecificCharacter: (char: StoryCharacter) => void;
   onDuplicateCharacter: (id: string) => void;
   onDeleteCharacter: (id: string) => void;
 }
@@ -32,6 +34,7 @@ export function CharactersView({
   characters,
   onUpdateCharacter,
   onAddCharacter,
+  onAddSpecificCharacter,
   onDuplicateCharacter,
   onDeleteCharacter,
 }: CharactersViewProps) {
@@ -111,14 +114,28 @@ export function CharactersView({
             Customize 2D cast appearances and narration voices. Edits update every storybook page immediately.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onAddCharacter}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
-        >
-          <Plus className="h-4 w-4" />
-          Add Character
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const created = generateRandomCharacter(characters.map((c) => c.name));
+              onAddSpecificCharacter(created);
+              setSelectedId(created.id);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#D1D5DB] bg-white px-4 py-2 text-sm font-medium text-[#111827] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap"
+          >
+            <Shuffle className="h-4 w-4 text-[#1D4ED8]" />
+            Random Character
+          </button>
+          <button
+            type="button"
+            onClick={onAddCharacter}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" />
+            Add Character
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
@@ -210,7 +227,18 @@ export function CharactersView({
                 <h2 className="font-display text-xl font-semibold text-[#111827]">
                   {active.name}
                 </h2>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label={`Randomize look for ${active.name}`}
+                    onClick={() =>
+                      onUpdateCharacter(active.id, randomizeCharacterLook(active, true))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F1F5F9] whitespace-nowrap"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                    Randomize Look
+                  </button>
                   <button
                     type="button"
                     aria-label={`Duplicate ${active.name}`}

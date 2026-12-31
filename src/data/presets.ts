@@ -2,14 +2,22 @@ import type {
   AccessoryType,
   AmbientMusicPreset,
   BackdropId,
+  BookFontFamily,
+  BookThemeConfig,
   CameraMotion,
   CharacterSpecies,
+  ColorGradePreset,
+  CoverConfig,
+  CoverLayout,
+  FrameStylePreset,
   HairStyle,
   LanguageOption,
   OutfitStyle,
+  SceneType,
   StoryCharacter,
   StoryMood,
   StorybookProject,
+  SubtitleStylePreset,
   VoiceId,
   WeatherEffect,
 } from "../types";
@@ -102,6 +110,60 @@ export const BACKDROP_ASSETS: Record<
     groundColor: "#463125",
     accentColor: "#f59e0b",
     defaultWeather: "fireflies",
+    darkBackdrop: true,
+  },
+  cherry_blossom: {
+    label: "Cherry Blossom",
+    skyTop: "#a5c8ec",
+    skyBottom: "#fce2eb",
+    groundColor: "#7c9b64",
+    accentColor: "#f472b6",
+    defaultWeather: "petals",
+    darkBackdrop: false,
+  },
+  floating_islands: {
+    label: "Sky Islands",
+    skyTop: "#4f86c6",
+    skyBottom: "#dbeafe",
+    groundColor: "#659157",
+    accentColor: "#fde68a",
+    defaultWeather: "stars",
+    darkBackdrop: false,
+  },
+  mushroom_glade: {
+    label: "Mushroom Glade",
+    skyTop: "#132a2e",
+    skyBottom: "#2a5550",
+    groundColor: "#234232",
+    accentColor: "#fb7185",
+    defaultWeather: "fireflies",
+    darkBackdrop: true,
+  },
+  autumn_orchard: {
+    label: "Autumn Orchard",
+    skyTop: "#5c76a1",
+    skyBottom: "#f5c491",
+    groundColor: "#a05c2c",
+    accentColor: "#ea580c",
+    defaultWeather: "petals",
+    darkBackdrop: false,
+  },
+  volcanic_canyon: {
+    label: "Amber Canyon",
+    skyTop: "#4c1d3d",
+    skyBottom: "#e8885c",
+    groundColor: "#7c2d23",
+    accentColor: "#fb923c",
+    defaultWeather: "fireflies",
+    darkBackdrop: true,
+  },
+  crystal_cavern: {
+    label: "Crystal Cavern",
+    skyTop: "#0f172a",
+    skyBottom: "#1e3a5f",
+    groundColor: "#1b2845",
+    accentColor: "#38bdf8",
+    defaultWeather: "stars",
     darkBackdrop: true,
   },
 };
@@ -199,6 +261,21 @@ export const MOTION_OPTIONS: Array<{ id: CameraMotion; label: string }> = [
   { id: "gentle_float", label: "Gentle Drift" },
 ];
 
+export const SCENE_TYPE_OPTIONS: Array<{
+  id: SceneType;
+  label: string;
+  description: string;
+}> = [
+  { id: "classic", label: "Classic Spread", description: "Full illustration with characters on stage" },
+  { id: "split_dialogue", label: "Split Dialogue", description: "Angled two-tone conversation layout" },
+  { id: "title_chapter", label: "Chapter Card", description: "Framed bookplate with prominent scene title" },
+  { id: "close_up", label: "Portrait Close-Up", description: "Tight waist-up focus on lead character" },
+  { id: "panorama", label: "Wide Panorama", description: "Cinematic letterbox vista with wide framing" },
+  { id: "vignette", label: "Arch Vignette", description: "Archival paper border with oval art window" },
+  { id: "spotlight", label: "Stage Spotlight", description: "Dramatic beam lighting on the speaker" },
+  { id: "comic_panels", label: "Comic Panels", description: "Two-panel graphic novel story spread" },
+];
+
 export const ART_STYLES = [
   "Watercolor Storybook",
   "Gouache Folk Art",
@@ -212,6 +289,190 @@ export const MUSIC_PRESETS: Array<{ id: AmbientMusicPreset; label: string; descr
   { id: "music_box", label: "Music Box", description: "Soft twinkling lullaby chimes" },
   { id: "warm_harp", label: "Warm Harp", description: "Gentle arpeggiated storybook chords" },
   { id: "forest_breeze", label: "Evening Breeze", description: "Airy calm ambient pad" },
+];
+
+export const DEFAULT_COVER_CONFIG: CoverConfig = {
+  backdrop: "lantern_forest",
+  endBackdrop: "starry_observatory",
+  layout: "centered",
+  showCharacters: false,
+  scrimOpacity: 62,
+  badgeText: "",
+  endTitle: "The End",
+  endSubtitle: "",
+};
+
+export const COVER_LAYOUT_OPTIONS: Array<{ id: CoverLayout; label: string }> = [
+  { id: "centered", label: "Centered Classic" },
+  { id: "bottom_banner", label: "Bottom Banner" },
+  { id: "framed_poster", label: "Framed Poster" },
+  { id: "split_cover", label: "Split Cover" },
+];
+
+export const DEFAULT_BOOK_THEME: BookThemeConfig = {
+  colorGrade: "none",
+  vignette: 18,
+  paperGrain: 8,
+  frameStyle: "none",
+  frameColor: "#F8FAFC",
+  fontFamily: "serif",
+  subtitleStyle: "scrim",
+  subtitleColor: "#FFFFFF",
+  showChapterHeader: true,
+  characterScale: 1,
+  characterOffsetY: 0,
+  weatherIntensity: 1,
+};
+
+export const COLOR_GRADE_OPTIONS: Array<{ id: ColorGradePreset; label: string }> = [
+  { id: "none", label: "Natural" },
+  { id: "warm_storybook", label: "Warm Amber" },
+  { id: "cool_moonlight", label: "Cool Moonlight" },
+  { id: "vintage_sepia", label: "Vintage Sepia" },
+  { id: "pastel_dream", label: "Pastel Dream" },
+  { id: "crisp_ink", label: "Crisp Ink" },
+];
+
+export const FRAME_STYLE_OPTIONS: Array<{ id: FrameStylePreset; label: string }> = [
+  { id: "none", label: "Full Bleed" },
+  { id: "thin_hairline", label: "Hairline" },
+  { id: "double_bookplate", label: "Double Bookplate" },
+  { id: "rounded_matte", label: "Rounded Matte" },
+  { id: "film_letterbox", label: "Film Letterbox" },
+];
+
+export const SUBTITLE_STYLE_OPTIONS: Array<{ id: SubtitleStylePreset; label: string }> = [
+  { id: "scrim", label: "Soft Scrim" },
+  { id: "band", label: "Solid Ribbon" },
+  { id: "box", label: "Caption Box" },
+  { id: "outline", label: "Clean Shadow" },
+];
+
+export const FONT_FAMILY_OPTIONS: Array<{ id: BookFontFamily; label: string }> = [
+  { id: "serif", label: "Editorial Serif (Fraunces)" },
+  { id: "sans", label: "Modern Clean (Jakarta Sans)" },
+  { id: "classic", label: "Classic Book (Georgia)" },
+  { id: "mono", label: "Typewriter (JetBrains Mono)" },
+];
+
+export const FRAME_COLOR_SWATCHES = [
+  "#F8FAFC",
+  "#FDE68A",
+  "#E7E5E4",
+  "#1E293B",
+  "#0F172A",
+  "#7C2D12",
+];
+
+export const SUBTITLE_COLOR_SWATCHES = [
+  "#FFFFFF",
+  "#FEF3C7",
+  "#E2E8F0",
+  "#FDE047",
+  "#BAE6FD",
+];
+
+export const THEME_PRESETS: Array<{
+  id: string;
+  label: string;
+  description: string;
+  theme: BookThemeConfig;
+}> = [
+  {
+    id: "classic_picture",
+    label: "Classic Picture Book",
+    description: "Warm amber wash, double bookplate, editorial serif",
+    theme: {
+      colorGrade: "warm_storybook",
+      vignette: 26,
+      paperGrain: 14,
+      frameStyle: "double_bookplate",
+      frameColor: "#FDE68A",
+      fontFamily: "serif",
+      subtitleStyle: "scrim",
+      subtitleColor: "#FFFBEB",
+      showChapterHeader: true,
+      characterScale: 1,
+      characterOffsetY: 0,
+      weatherIntensity: 1,
+    },
+  },
+  {
+    id: "bedtime_lantern",
+    label: "Bedtime Lantern",
+    description: "Moonlit blue tone, soft vignette, hairline border",
+    theme: {
+      colorGrade: "cool_moonlight",
+      vignette: 42,
+      paperGrain: 10,
+      frameStyle: "thin_hairline",
+      frameColor: "#E2E8F0",
+      fontFamily: "serif",
+      subtitleStyle: "scrim",
+      subtitleColor: "#FEF3C7",
+      showChapterHeader: true,
+      characterScale: 0.96,
+      characterOffsetY: 0,
+      weatherIntensity: 1.25,
+    },
+  },
+  {
+    id: "archival_folk",
+    label: "Archival Folk Art",
+    description: "Vintage sepia, tactile grain, solid caption ribbon",
+    theme: {
+      colorGrade: "vintage_sepia",
+      vignette: 34,
+      paperGrain: 26,
+      frameStyle: "rounded_matte",
+      frameColor: "#E7E5E4",
+      fontFamily: "classic",
+      subtitleStyle: "band",
+      subtitleColor: "#FEF3C7",
+      showChapterHeader: true,
+      characterScale: 1.02,
+      characterOffsetY: -6,
+      weatherIntensity: 0.9,
+    },
+  },
+  {
+    id: "modern_minimal",
+    label: "Modern Minimal",
+    description: "Natural colors, crisp sans font, edge-to-edge frame",
+    theme: {
+      colorGrade: "none",
+      vignette: 0,
+      paperGrain: 0,
+      frameStyle: "none",
+      frameColor: "#F8FAFC",
+      fontFamily: "sans",
+      subtitleStyle: "outline",
+      subtitleColor: "#FFFFFF",
+      showChapterHeader: false,
+      characterScale: 1.05,
+      characterOffsetY: 4,
+      weatherIntensity: 0.8,
+    },
+  },
+  {
+    id: "graphic_novel",
+    label: "Graphic Cinema",
+    description: "High-contrast ink look, film letterbox, caption box",
+    theme: {
+      colorGrade: "crisp_ink",
+      vignette: 22,
+      paperGrain: 6,
+      frameStyle: "film_letterbox",
+      frameColor: "#0F172A",
+      fontFamily: "sans",
+      subtitleStyle: "box",
+      subtitleColor: "#FFFFFF",
+      showChapterHeader: true,
+      characterScale: 1,
+      characterOffsetY: -8,
+      weatherIntensity: 1.15,
+    },
+  },
 ];
 
 export const SWATCH_COLORS = {
@@ -292,6 +553,7 @@ When morning light painted the harbor boardwalk, the village awoke to find the m
       dialogueCharacterId: "char_milo",
       dialogueLine: "Let's check every glowing lantern before the stars wake up.",
       backdrop: "lantern_forest",
+      sceneType: "classic",
       mood: "calm",
       weather: "fireflies",
       cameraMotion: "zoom_in",
@@ -307,6 +569,7 @@ When morning light painted the harbor boardwalk, the village awoke to find the m
       dialogueCharacterId: "char_pip",
       dialogueLine: "Have you noticed? The evening moon rose ten minutes too early!",
       backdrop: "clockwork_meadow",
+      sceneType: "split_dialogue",
       mood: "curious",
       weather: "petals",
       cameraMotion: "pan_right",
@@ -322,6 +585,7 @@ When morning light painted the harbor boardwalk, the village awoke to find the m
       dialogueCharacterId: "char_milo",
       dialogueLine: "It just needed someone to wind the little brass star key.",
       backdrop: "starry_observatory",
+      sceneType: "spotlight",
       mood: "mysterious",
       weather: "stars",
       cameraMotion: "zoom_in",
@@ -337,6 +601,7 @@ When morning light painted the harbor boardwalk, the village awoke to find the m
       dialogueCharacterId: null,
       dialogueLine: "",
       backdrop: "coastal_harbor",
+      sceneType: "panorama",
       mood: "warm",
       weather: "none",
       cameraMotion: "zoom_out",

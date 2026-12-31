@@ -4,8 +4,10 @@ import {
   ArrowUp,
   BookOpen,
   ImagePlus,
+  LayoutTemplate,
   Loader2,
   Plus,
+  Shuffle,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -15,6 +17,7 @@ import {
   LANGUAGE_OPTIONS,
   MOTION_OPTIONS,
   MOOD_OPTIONS,
+  SCENE_TYPE_OPTIONS,
   STORY_TEMPLATES,
   WEATHER_OPTIONS,
 } from "../data/presets";
@@ -25,6 +28,7 @@ import type {
   CameraMotion,
   CharacterSpecies,
   PageAudioAsset,
+  SceneType,
   StoryCharacter,
   StoryMood,
   StoryPage,
@@ -32,6 +36,12 @@ import type {
   VoiceId,
   WeatherEffect,
 } from "../types";
+import {
+  assignRandomBackdrops,
+  assignRandomSceneTypes,
+  getRandomBackdropPatch,
+  getRandomSceneType,
+} from "../utils/randomizers";
 import {
   estimateReadingDurationSec,
   formatTime,
@@ -113,12 +123,13 @@ export function StoryView({
         subtitleSize: project.subtitleSize,
         pageNumber: selectedPageIndex + 1,
         totalPages: project.pages.length,
+        theme: project.theme,
       });
       rafId = requestAnimationFrame(draw);
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [selectedPage, project.characters, project.showSubtitles, project.subtitleSize, selectedPageIndex, project.pages.length]);
+  }, [selectedPage, project.characters, project.showSubtitles, project.subtitleSize, project.theme, selectedPageIndex, project.pages.length]);
 
   async function handleFileSelect(file: File | undefined) {
     if (!file) return;
@@ -248,6 +259,7 @@ export function StoryView({
       };
 
       const validBackdrops = new Set<string>(Object.keys(BACKDROP_ASSETS));
+      const validSceneTypes = new Set<string>(SCENE_TYPE_OPTIONS.map((s) => s.id));
       const validMoods = new Set<string>(MOOD_OPTIONS.map((m) => m.id));
       const validWeather = new Set<string>(WEATHER_OPTIONS.map((w) => w.id));
       const validMotions = new Set<string>(MOTION_OPTIONS.map((m) => m.id));
@@ -262,6 +274,7 @@ export function StoryView({
           ? findCharId(String(p.dialogueSpeakerName || "")) ?? primaryId
           : null;
         const backdropStr = String(p.backdrop || "lantern_forest");
+        const sceneTypeStr = String(p.sceneType || SCENE_TYPE_OPTIONS[idx % SCENE_TYPE_OPTIONS.length].id);
         const moodStr = String(p.mood || "calm");
         const weatherStr = String(p.weather || "none");
         const motionStr = String(p.cameraMotion || "zoom_in");
@@ -275,6 +288,7 @@ export function StoryView({
           dialogueCharacterId: dialogueCharId,
           dialogueLine,
           backdrop: (validBackdrops.has(backdropStr) ? backdropStr : "lantern_forest") as BackdropId,
+          sceneType: (validSceneTypes.has(sceneTypeStr) ? sceneTypeStr : "classic") as SceneType,
           mood: (validMoods.has(moodStr) ? moodStr : "calm") as StoryMood,
           weather: (validWeather.has(weatherStr) ? weatherStr : "none") as WeatherEffect,
           cameraMotion: (validMotions.has(motionStr) ? motionStr : "zoom_in") as CameraMotion,
@@ -608,7 +622,29 @@ export function StoryView({
                 {project.pages.length} {project.pages.length === 1 ? "page" : "pages"} · {formatTime(totalSec)} estimated runtime · {project.aspectRatio}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onReorderPages(assignRandomBackdrops(project.pages));
+                  setStatusMsg("Assigned fresh random backgrounds across all scenes.");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                Random Backgrounds
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onReorderPages(assignRandomSceneTypes(project.pages));
+                  setStatusMsg("Shuffled storyboard layouts across all scenes.");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap"
+              >
+                <LayoutTemplate className="h-3.5 w-3.5" />
+                Random Layouts
+              </button>
               <button
                 type="button"
                 onClick={onAddPage}
@@ -662,6 +698,9 @@ export function StoryView({
                   </span>
                   <span className="max-w-[140px] truncate text-xs text-[#6B7280] mt-0.5">
                     {p.title}
+                  </span>
+                  <span className="text-[11px] text-[#94A3B8] mt-0.5">
+                    {SCENE_TYPE_OPTIONS.find((s) => s.id === (p.sceneType ?? "classic"))?.label ?? "Classic Spread"}
                   </span>
                 </button>
               );
@@ -791,9 +830,61 @@ export function StoryView({
 
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="page-backdrop" className="block text-xs font-medium text-[#374151] mb-1.5">
-                    Scene backdrop
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="page-scene-type" className="text-xs font-medium text-[#374151]">
+                      Scene type
+                    </label>
+                    <button
+                      type="button"
+                      aria-label="Randomize scene type for this page"
+                      onClick={() =>
+                        onUpdatePage(selectedPage.id, {
+                          sceneType: getRandomSceneType(selectedPage.sceneType),
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                    >
+                      <Shuffle className="h-3 w-3" />
+                      Random
+                    </button>
+                  </div>
+                  <select
+                    id="page-scene-type"
+                    value={selectedPage.sceneType ?? "classic"}
+                    onChange={(e) =>
+                      onUpdatePage(selectedPage.id, {
+                        sceneType: e.target.value as SceneType,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827] focus:border-[#1D4ED8] focus:outline-none"
+                  >
+                    {SCENE_TYPE_OPTIONS.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="page-backdrop" className="text-xs font-medium text-[#374151]">
+                      Scene backdrop
+                    </label>
+                    <button
+                      type="button"
+                      aria-label="Randomize backdrop for this page"
+                      onClick={() =>
+                        onUpdatePage(
+                          selectedPage.id,
+                          getRandomBackdropPatch(selectedPage.backdrop),
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                    >
+                      <Shuffle className="h-3 w-3" />
+                      Random
+                    </button>
+                  </div>
                   <select
                     id="page-backdrop"
                     value={selectedPage.backdrop}

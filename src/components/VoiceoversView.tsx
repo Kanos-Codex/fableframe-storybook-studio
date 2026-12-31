@@ -6,19 +6,22 @@ import {
   Loader2,
   Music,
   Play,
+  Shuffle,
   Square,
   Upload,
   Volume2,
 } from "lucide-react";
-import { LANGUAGE_OPTIONS, MUSIC_PRESETS } from "../data/presets";
+import { LANGUAGE_OPTIONS, MUSIC_PRESETS, VOICE_OPTIONS } from "../data/presets";
 import type {
   AmbientMusicPreset,
   PageAudioAsset,
   StoryPage,
   StorybookProject,
   TtsQuality,
+  VoiceId,
 } from "../types";
 import { decodeAudioDataUrl } from "../utils/audioMixer";
+import { assignRandomVoiceovers, rerollPageVoiceover } from "../utils/randomizers";
 import { formatTime } from "../utils/storyEngine";
 
 interface VoiceoversViewProps {
@@ -34,6 +37,7 @@ interface VoiceoversViewProps {
   ) => void;
   onSetPageAudio: (pageId: string, asset: PageAudioAsset | undefined) => void;
   onUpdatePage: (pageId: string, patch: Partial<StoryPage>) => void;
+  onReplacePages: (nextPages: StoryPage[]) => void;
 }
 
 export function VoiceoversView({
@@ -44,6 +48,7 @@ export function VoiceoversView({
   onApplyTranslation,
   onSetPageAudio,
   onUpdatePage,
+  onReplacePages,
 }: VoiceoversViewProps) {
   const [targetLang, setTargetLang] = useState<string>(project.languageCode);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -58,6 +63,9 @@ export function VoiceoversView({
   const selectedLangMeta =
     LANGUAGE_OPTIONS.find((l) => l.code === project.languageCode) ?? LANGUAGE_OPTIONS[0];
   const generatedCount = project.pages.filter((p) => Boolean(audioMap[p.id])).length;
+  const hasMixedLanguages = project.pages.some(
+    (p) => Boolean(p.languageOverride && p.languageOverride !== project.languageCode),
+  );
 
   async function handleTranslateScript() {
     setErrorMsg(null);
@@ -99,19 +107,90 @@ export function VoiceoversView({
     }
   }
 
+  async function handleTranslateMixedLanguages() {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (!geminiConfigured) {
+      setErrorMsg("Translation requires GEMINI_API_KEY configured in Settings > Secrets.");
+      return;
+    }
+
+    setIsTranslating(true);
+    try {
+      const grouped = new Map<string, StoryPage[]>();
+      for (const page of project.pages) {
+        const lang = page.languageOverride || project.languageCode;
+        const list = grouped.get(lang) ?? [];
+        list.push(page);
+        grouped.set(lang, list);
+      }
+
+      const translatedMap = new Map<string, { title: string; narration: string; dialogueLine: string }>();
+      for (const [langCode, pages] of grouped.entries()) {
+        const res = await fetch("/api/story/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: project.title,
+            subtitle: project.subtitle,
+            targetLanguageCode: langCode,
+            pages: pages.map((p) => ({
+              id: p.id,
+              title: p.title,
+              narration: p.narration,
+              dialogueLine: p.dialogueLine,
+            })),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `Translation failed for ${langCode}.`);
+        }
+        for (const tp of data.pages || []) {
+          translatedMap.set(tp.id, {
+            title: tp.title,
+            narration: tp.narration,
+            dialogueLine: tp.dialogueLine,
+          });
+        }
+      }
+
+      onReplacePages(
+        project.pages.map((p) => {
+          const hit = translatedMap.get(p.id);
+          return hit
+            ? {
+                ...p,
+                title: hit.title || p.title,
+                narration: hit.narration || p.narration,
+                dialogueLine: hit.dialogueLine ?? p.dialogueLine,
+              }
+            : p;
+        }),
+      );
+      setStatusMsg(`Translated scenes across ${grouped.size} assigned languages.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Mixed-language translation failed.");
+    } finally {
+      setIsTranslating(false);
+    }
+  }
+
   async function generateSingleAudio(page: StoryPage): Promise<boolean> {
     const primaryChar = project.characters.find((c) => c.id === page.primaryCharacterId) ?? project.characters[0];
     const dialogueChar = page.dialogueCharacterId
       ? project.characters.find((c) => c.id === page.dialogueCharacterId)
       : undefined;
+    const effectiveLang = page.languageOverride || project.languageCode;
+    const effectiveVoice = page.voiceOverride || primaryChar?.voice || "Kore";
 
     const res = await fetch("/api/tts/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: page.narration,
-        languageCode: project.languageCode,
-        voice: primaryChar?.voice ?? "Kore",
+        languageCode: effectiveLang,
+        voice: effectiveVoice,
         style: primaryChar?.voiceStyle ?? "Warm, gentle storybook narrator",
         quality: project.ttsQuality,
         narratorName: "Narrator",
@@ -137,12 +216,12 @@ export function VoiceoversView({
       dataUrl,
       mimeType: mime,
       durationSec,
-      languageCode: project.languageCode,
+      languageCode: effectiveLang,
       source: "tts",
       voiceLabel:
         project.ttsQuality === "expressive" && page.dialogueLine
-          ? `${primaryChar?.voice ?? "Kore"} + ${dialogueChar?.voice ?? "Puck"}`
-          : primaryChar?.voice ?? "Kore",
+          ? `${effectiveVoice} + ${dialogueChar?.voice ?? "Puck"}`
+          : effectiveVoice,
     });
     onUpdatePage(page.id, { durationSec: Math.max(4, Math.round((durationSec + 0.7) * 10) / 10) });
     return true;
@@ -223,7 +302,7 @@ export function VoiceoversView({
     const utter = new SpeechSynthesisUtterance(
       page.dialogueLine ? `${page.narration} ${page.dialogueLine}` : page.narration,
     );
-    utter.lang = project.languageCode;
+    utter.lang = page.languageOverride || project.languageCode;
     utter.rate = 0.94;
     utter.onend = () => setSpeakingDraftId(null);
     utter.onerror = () => setSpeakingDraftId(null);
@@ -280,21 +359,45 @@ export function VoiceoversView({
             Translate your script across 12 languages, synthesize expressive character audio, or upload your own recordings.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={Boolean(batchProgress) || project.pages.length === 0}
-          onClick={() => void handleGenerateAll()}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-60 whitespace-nowrap"
-        >
-          {batchProgress ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Volume2 className="h-4 w-4" />
-          )}
-          {batchProgress
-            ? `Generating ${batchProgress.current} of ${batchProgress.total}...`
-            : "Generate All Audio"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              onReplacePages(assignRandomVoiceovers(project.pages, "voices", project.languageCode));
+              setStatusMsg("Assigned random narrator voices across all scenes.");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-2.5 text-sm font-medium text-[#111827] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap"
+          >
+            <Shuffle className="h-4 w-4 text-[#1D4ED8]" />
+            Random Voices
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onReplacePages(assignRandomVoiceovers(project.pages, "multilingual", project.languageCode));
+              setStatusMsg("Assigned random languages and voices across scenes. Translate or generate audio below.");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-2.5 text-sm font-medium text-[#111827] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap"
+          >
+            <Globe className="h-4 w-4 text-[#1D4ED8]" />
+            Random Multilingual
+          </button>
+          <button
+            type="button"
+            disabled={Boolean(batchProgress) || project.pages.length === 0}
+            onClick={() => void handleGenerateAll()}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-60 whitespace-nowrap"
+          >
+            {batchProgress ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Volume2 className="h-4 w-4" />
+            )}
+            {batchProgress
+              ? `Generating ${batchProgress.current} of ${batchProgress.total}...`
+              : "Generate All Audio"}
+          </button>
+        </div>
       </div>
 
       {/* Controls Strip: Translation + Quality + Music */}
@@ -327,9 +430,21 @@ export function VoiceoversView({
               {isTranslating ? "Translating..." : "Translate Script"}
             </button>
           </div>
-          <p className="text-xs text-[#6B7280]">
-            Active script language: {selectedLangMeta.label} · {generatedCount} of {project.pages.length} scenes have audio
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
+            <span>
+              Active script language: {selectedLangMeta.label} · {generatedCount} of {project.pages.length} scenes have audio
+            </span>
+            {hasMixedLanguages && (
+              <button
+                type="button"
+                disabled={isTranslating}
+                onClick={() => void handleTranslateMixedLanguages()}
+                className="font-medium text-[#1D4ED8] hover:text-[#1E40AF] underline underline-offset-2 disabled:opacity-50"
+              >
+                Translate mixed languages
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="lg:col-span-3 space-y-2.5 lg:border-l lg:border-[#E5E7EB] lg:pl-6">
@@ -420,20 +535,22 @@ export function VoiceoversView({
         {project.pages.map((page, idx) => {
           const asset = audioMap[page.id];
           const primaryChar = project.characters.find((c) => c.id === page.primaryCharacterId);
+          const effectiveLang = page.languageOverride || project.languageCode;
+          const effectiveVoice = page.voiceOverride || primaryChar?.voice || "Kore";
           const isBusy = generatingPageId === page.id;
           const isPlaying = playingPageId === page.id;
           const isDrafting = speakingDraftId === page.id;
-          const staleLang = asset && asset.languageCode !== project.languageCode;
+          const staleLang = asset && asset.languageCode !== effectiveLang;
 
           return (
             <div key={page.id} className="p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] tabular-nums">
                   <span className="font-semibold text-[#111827]">
                     {idx + 1}. {page.title}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>Voice: {primaryChar?.voice ?? "Kore"}</span>
+                  <span>Voice: {effectiveVoice}</span>
                   {asset ? (
                     <>
                       <span aria-hidden="true">·</span>
@@ -442,7 +559,7 @@ export function VoiceoversView({
                         {formatTime(asset.durationSec)} ({asset.source === "upload" ? "Uploaded" : asset.languageCode})
                       </span>
                       {staleLang && (
-                        <span className="text-[#B45309] font-medium">· Older language</span>
+                        <span className="text-[#B45309] font-medium">· Needs regenerate</span>
                       )}
                     </>
                   ) : (
@@ -460,6 +577,47 @@ export function VoiceoversView({
                     “{page.dialogueLine}”
                   </p>
                 )}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <select
+                    aria-label={`Language for page ${idx + 1}`}
+                    value={effectiveLang}
+                    onChange={(e) =>
+                      onUpdatePage(page.id, { languageOverride: e.target.value })
+                    }
+                    className="rounded-md border border-[#D1D5DB] bg-[#F8FAFC] px-2.5 py-1 text-xs text-[#111827]"
+                  >
+                    {LANGUAGE_OPTIONS.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.label} ({l.nativeLabel})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={`Voice for page ${idx + 1}`}
+                    value={effectiveVoice}
+                    onChange={(e) =>
+                      onUpdatePage(page.id, { voiceOverride: e.target.value as VoiceId })
+                    }
+                    className="rounded-md border border-[#D1D5DB] bg-[#F8FAFC] px-2.5 py-1 text-xs text-[#111827]"
+                  >
+                    {VOICE_OPTIONS.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    aria-label={`Randomize language and voice for page ${idx + 1}`}
+                    onClick={() =>
+                      onUpdatePage(page.id, rerollPageVoiceover(page, true, project.languageCode))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-[#D1D5DB] bg-white px-2 py-1 text-xs text-[#374151] hover:bg-[#F1F5F9]"
+                  >
+                    <Shuffle className="h-3 w-3" />
+                    Shuffle
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">

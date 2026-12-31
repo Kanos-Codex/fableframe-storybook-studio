@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { CharactersView } from "./components/CharactersView";
+import { CustomizerView } from "./components/CustomizerView";
 import { ExportModal } from "./components/ExportModal";
 import { StageView } from "./components/StageView";
 import { StoryView } from "./components/StoryView";
@@ -26,6 +27,7 @@ const NAV_TABS: Array<{ id: StudioTab; label: string }> = [
   { id: "story", label: "Story" },
   { id: "characters", label: "Characters" },
   { id: "voiceovers", label: "Voiceovers" },
+  { id: "customize", label: "Customize" },
   { id: "stage", label: "Stage" },
 ];
 
@@ -73,6 +75,13 @@ export default function App() {
       try {
         const lightweight: StorybookProject = {
           ...project,
+          cover: project.cover
+            ? {
+                ...project.cover,
+                customImageDataUrl: undefined,
+                endCustomImageDataUrl: undefined,
+              }
+            : undefined,
           pages: project.pages.map((p) => ({ ...p, customImageDataUrl: undefined })),
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(lightweight));
@@ -192,6 +201,14 @@ export default function App() {
     }));
   }
 
+  function handleAddSpecificCharacter(newChar: StoryCharacter) {
+    setProject((prev) => ({
+      ...prev,
+      characters: [...prev.characters, newChar],
+      updatedAt: Date.now(),
+    }));
+  }
+
   function handleDuplicateCharacter(id: string) {
     const source = project.characters.find((c) => c.id === id);
     if (!source) return;
@@ -245,8 +262,9 @@ export default function App() {
               title: hit.title || p.title,
               narration: hit.narration || p.narration,
               dialogueLine: hit.dialogueLine ?? p.dialogueLine,
+              languageOverride: undefined,
             }
-          : p;
+          : { ...p, languageOverride: undefined };
       }),
       updatedAt: Date.now(),
     }));
@@ -333,6 +351,7 @@ export default function App() {
             characters={project.characters}
             onUpdateCharacter={handleUpdateCharacter}
             onAddCharacter={handleAddCharacter}
+            onAddSpecificCharacter={handleAddSpecificCharacter}
             onDuplicateCharacter={handleDuplicateCharacter}
             onDeleteCharacter={handleDeleteCharacter}
           />
@@ -347,6 +366,14 @@ export default function App() {
             onApplyTranslation={handleApplyTranslation}
             onSetPageAudio={handleSetPageAudio}
             onUpdatePage={handleUpdatePage}
+            onReplacePages={handleReorderPages}
+          />
+        )}
+
+        {activeTab === "customize" && (
+          <CustomizerView
+            project={project}
+            onUpdateProject={handleUpdateProject}
           />
         )}
 
@@ -354,8 +381,11 @@ export default function App() {
           <StageView
             project={project}
             audioMap={audioMap}
+            geminiConfigured={geminiConfigured}
             initialPageIndex={stageJumpPageIndex}
             onUpdateProject={handleUpdateProject}
+            onUpdatePage={handleUpdatePage}
+            onSetPageAudio={handleSetPageAudio}
             onOpenExport={() => setExportOpen(true)}
           />
         )}

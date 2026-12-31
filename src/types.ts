@@ -1,4 +1,4 @@
-export type StudioTab = "story" | "characters" | "voiceovers" | "stage";
+export type StudioTab = "story" | "characters" | "voiceovers" | "customize" | "stage";
 
 export type AspectRatio = "16:9" | "9:16" | "1:1";
 
@@ -10,7 +10,23 @@ export type BackdropId =
   | "snowy_village"
   | "underwater_reef"
   | "desert_oasis"
-  | "library_attic";
+  | "library_attic"
+  | "cherry_blossom"
+  | "floating_islands"
+  | "mushroom_glade"
+  | "autumn_orchard"
+  | "volcanic_canyon"
+  | "crystal_cavern";
+
+export type SceneType =
+  | "classic"
+  | "split_dialogue"
+  | "title_chapter"
+  | "close_up"
+  | "panorama"
+  | "vignette"
+  | "spotlight"
+  | "comic_panels";
 
 export type StoryMood = "calm" | "joyful" | "curious" | "mysterious" | "warm" | "brave";
 
@@ -104,11 +120,63 @@ export interface StoryPage {
   dialogueCharacterId: string | null;
   dialogueLine: string;
   backdrop: BackdropId;
+  sceneType?: SceneType;
   customImageDataUrl?: string;
   mood: StoryMood;
   weather: WeatherEffect;
   cameraMotion: CameraMotion;
   durationSec: number;
+  voiceOverride?: VoiceId;
+  languageOverride?: string;
+}
+
+export type ColorGradePreset =
+  | "none"
+  | "warm_storybook"
+  | "cool_moonlight"
+  | "vintage_sepia"
+  | "pastel_dream"
+  | "crisp_ink";
+
+export type FrameStylePreset =
+  | "none"
+  | "thin_hairline"
+  | "double_bookplate"
+  | "rounded_matte"
+  | "film_letterbox";
+
+export type SubtitleStylePreset = "scrim" | "band" | "outline" | "box";
+
+export type BookFontFamily = "serif" | "sans" | "classic" | "mono";
+
+export interface BookThemeConfig {
+  colorGrade: ColorGradePreset;
+  vignette: number;
+  paperGrain: number;
+  frameStyle: FrameStylePreset;
+  frameColor: string;
+  fontFamily: BookFontFamily;
+  subtitleStyle: SubtitleStylePreset;
+  subtitleColor: string;
+  showChapterHeader: boolean;
+  characterScale: number;
+  characterOffsetY: number;
+  weatherIntensity: number;
+}
+
+export type CoverLayout = "centered" | "bottom_banner" | "framed_poster" | "split_cover";
+
+export interface CoverConfig {
+  backdrop: BackdropId;
+  customImageDataUrl?: string;
+  endBackdrop?: BackdropId;
+  endCustomImageDataUrl?: string;
+  layout: CoverLayout;
+  showCharacters: boolean;
+  scrimOpacity: number;
+  badgeText: string;
+  endTitle: string;
+  endSubtitle: string;
 }
 
 export interface StorybookProject {
@@ -127,6 +195,8 @@ export interface StorybookProject {
   includeTitleCard: boolean;
   includeEndCard: boolean;
   subtitleSize: "sm" | "md" | "lg";
+  theme?: BookThemeConfig;
+  cover?: CoverConfig;
   characters: StoryCharacter[];
   pages: StoryPage[];
   updatedAt: number;

@@ -61,6 +61,23 @@ export const ALLOWED_BACKDROPS = [
   "underwater_reef",
   "desert_oasis",
   "library_attic",
+  "cherry_blossom",
+  "floating_islands",
+  "mushroom_glade",
+  "autumn_orchard",
+  "volcanic_canyon",
+  "crystal_cavern",
+] as const;
+
+export const ALLOWED_SCENE_TYPES = [
+  "classic",
+  "split_dialogue",
+  "title_chapter",
+  "close_up",
+  "panorama",
+  "vignette",
+  "spotlight",
+  "comic_panels",
 ] as const;
 
 export const ALLOWED_MOODS = ["calm", "joyful", "curious", "mysterious", "warm", "brave"] as const;
@@ -85,6 +102,7 @@ export interface StructuredStoryPage {
   dialogueSpeakerName?: string;
   dialogueLine?: string;
   backdrop: string;
+  sceneType?: string;
   mood: string;
   weather: string;
   cameraMotion: string;
@@ -131,6 +149,7 @@ export async function generateStorybookPlan(params: {
     `Visual art style target: ${params.artStyle}.`,
     castHint,
     `For every page, choose backdrop strictly from: ${ALLOWED_BACKDROPS.join(", ")}.`,
+    `Choose sceneType strictly from: ${ALLOWED_SCENE_TYPES.join(", ")} (vary layouts visually across scenes).`,
     `Choose mood strictly from: ${ALLOWED_MOODS.join(", ")}.`,
     `Choose weather strictly from: ${ALLOWED_WEATHER.join(", ")}.`,
     `Choose cameraMotion strictly from: ${ALLOWED_MOTIONS.join(", ")}.`,
@@ -179,6 +198,7 @@ export async function generateStorybookPlan(params: {
                 dialogueSpeakerName: { type: "string" },
                 dialogueLine: { type: "string" },
                 backdrop: { type: "string" },
+                sceneType: { type: "string" },
                 mood: { type: "string" },
                 weather: { type: "string" },
                 cameraMotion: { type: "string" },
@@ -189,6 +209,7 @@ export async function generateStorybookPlan(params: {
                 "narration",
                 "speakerName",
                 "backdrop",
+                "sceneType",
                 "mood",
                 "weather",
                 "cameraMotion",
@@ -412,4 +433,141 @@ export async function synthesizePageVoiceover(params: {
     throw new Error("Gemini TTS returned no audio data.");
   }
   return { base64Wav: audio.data, mimeType: audio.mime_type || "audio/wav" };
+}
+
+export async function generateSingleScene(params: {
+  bookTitle: string;
+  currentTitle: string;
+  currentNarration: string;
+  promptHint?: string;
+  languageCode: string;
+  languageLabel: string;
+  characterNames: string[];
+}): Promise<StructuredStoryPage> {
+  if (!hasGeminiKey()) {
+    throw new Error("GEMINI_API_KEY is not configured in Settings > Secrets.");
+  }
+
+  const interaction = await ai.interactions.create({
+    model: "gemini-helium",
+    system_instruction: [
+      "You are a children's picture-book director.",
+      `Write or refresh ONE cohesive storybook scene in ${params.languageLabel} (${params.languageCode}).`,
+      "Keep narration concise (2 to 3 warm read-aloud sentences).",
+      `Existing cast names: ${params.characterNames.join(", ") || "Milo, Pip"}.`,
+      `Choose backdrop strictly from: ${ALLOWED_BACKDROPS.join(", ")}.`,
+      `Choose sceneType strictly from: ${ALLOWED_SCENE_TYPES.join(", ")}.`,
+      `Choose mood strictly from: ${ALLOWED_MOODS.join(", ")}.`,
+      `Choose weather strictly from: ${ALLOWED_WEATHER.join(", ")}.`,
+      `Choose cameraMotion strictly from: ${ALLOWED_MOTIONS.join(", ")}.`,
+    ].join("\n"),
+    input: JSON.stringify({
+      bookTitle: params.bookTitle,
+      currentTitle: params.currentTitle,
+      currentNarration: params.currentNarration,
+      direction: params.promptHint || "Give this scene fresh vivid imagery and warm storytelling.",
+    }),
+    generation_config: { thinking_level: "low" },
+    store: false,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          narration: { type: "string" },
+          speakerName: { type: "string" },
+          secondaryCharacterName: { type: "string" },
+          dialogueSpeakerName: { type: "string" },
+          dialogueLine: { type: "string" },
+          backdrop: { type: "string" },
+          sceneType: { type: "string" },
+          mood: { type: "string" },
+          weather: { type: "string" },
+          cameraMotion: { type: "string" },
+          durationSec: { type: "number" },
+        },
+        required: [
+          "title",
+          "narration",
+          "speakerName",
+          "backdrop",
+          "sceneType",
+          "mood",
+          "weather",
+          "cameraMotion",
+          "durationSec",
+        ],
+      },
+    },
+  });
+
+  const text = interaction.output_text?.trim();
+  if (!text) {
+    throw new Error("Gemini returned an empty scene.");
+  }
+  return JSON.parse(text) as StructuredStoryPage;
+}
+
+export async function generateCoverCopy(params: {
+  sourceText: string;
+  currentTitle: string;
+  languageCode: string;
+  languageLabel: string;
+}): Promise<{
+  title: string;
+  subtitle: string;
+  badgeText: string;
+  endTitle: string;
+  endSubtitle: string;
+  backdrop: string;
+  endBackdrop: string;
+}> {
+  if (!hasGeminiKey()) {
+    throw new Error("GEMINI_API_KEY is not configured in Settings > Secrets.");
+  }
+
+  const interaction = await ai.interactions.create({
+    model: "gemini-helium",
+    system_instruction: [
+      "You are a picture-book cover editor.",
+      `Suggest an enchanting book cover title, subtitle, short edition badge (1 to 3 words), closing card heading, and short closing message in ${params.languageLabel} (${params.languageCode}).`,
+      `Choose backdrop and endBackdrop strictly from: ${ALLOWED_BACKDROPS.join(", ")}.`,
+    ].join("\n"),
+    input: params.sourceText.slice(0, 6000) || params.currentTitle,
+    generation_config: { thinking_level: "low" },
+    store: false,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          subtitle: { type: "string" },
+          badgeText: { type: "string" },
+          endTitle: { type: "string" },
+          endSubtitle: { type: "string" },
+          backdrop: { type: "string" },
+          endBackdrop: { type: "string" },
+        },
+        required: [
+          "title",
+          "subtitle",
+          "badgeText",
+          "endTitle",
+          "endSubtitle",
+          "backdrop",
+          "endBackdrop",
+        ],
+      },
+    },
+  });
+
+  const text = interaction.output_text?.trim();
+  if (!text) {
+    throw new Error("Gemini returned empty cover copy.");
+  }
+  return JSON.parse(text);
 }

@@ -8,6 +8,8 @@ import { createServer as createViteServer } from "vite";
 import {
   extractGeminiErrorMessage,
   extractTextFromPdfBuffer,
+  generateCoverCopy,
+  generateSingleScene,
   generateStorybookPlan,
   hasGeminiKey,
   synthesizePageVoiceover,
@@ -197,6 +199,52 @@ app.post("/api/story/translate", async (req, res) => {
       languageLabel: ALLOWED_LANGUAGES[langCode],
       ...translated,
     });
+  } catch (err) {
+    const info = extractGeminiErrorMessage(err);
+    res.status(info.status).json({ error: info.message });
+  }
+});
+
+// Regenerate a single storyboard scene from Stage
+app.post("/api/scene/generate", async (req, res) => {
+  try {
+    const { bookTitle, currentTitle, currentNarration, promptHint, languageCode, characterNames } =
+      req.body ?? {};
+    const langCode =
+      typeof languageCode === "string" && ALLOWED_LANGUAGES[languageCode] ? languageCode : "en-US";
+    const safeNames = Array.isArray(characterNames)
+      ? characterNames.filter((n): n is string => typeof n === "string").slice(0, 8)
+      : [];
+
+    const scene = await generateSingleScene({
+      bookTitle: String(bookTitle || "Storybook").slice(0, 140),
+      currentTitle: String(currentTitle || "").slice(0, 140),
+      currentNarration: String(currentNarration || "").slice(0, 1400),
+      promptHint: typeof promptHint === "string" ? promptHint.slice(0, 320) : undefined,
+      languageCode: langCode,
+      languageLabel: ALLOWED_LANGUAGES[langCode],
+      characterNames: safeNames,
+    });
+    res.json(scene);
+  } catch (err) {
+    const info = extractGeminiErrorMessage(err);
+    res.status(info.status).json({ error: info.message });
+  }
+});
+
+// Generate cover title, subtitle, badge, and closing card copy
+app.post("/api/cover/generate", async (req, res) => {
+  try {
+    const { sourceText, currentTitle, languageCode } = req.body ?? {};
+    const langCode =
+      typeof languageCode === "string" && ALLOWED_LANGUAGES[languageCode] ? languageCode : "en-US";
+    const result = await generateCoverCopy({
+      sourceText: typeof sourceText === "string" ? sourceText.slice(0, 6000) : "",
+      currentTitle: String(currentTitle || "Storybook").slice(0, 140),
+      languageCode: langCode,
+      languageLabel: ALLOWED_LANGUAGES[langCode],
+    });
+    res.json(result);
   } catch (err) {
     const info = extractGeminiErrorMessage(err);
     res.status(info.status).json({ error: info.message });

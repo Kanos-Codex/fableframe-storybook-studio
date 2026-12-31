@@ -171,6 +171,12 @@ const BACKDROP_SEQUENCE: BackdropId[] = [
   "desert_oasis",
   "library_attic",
   "underwater_reef",
+  "cherry_blossom",
+  "floating_islands",
+  "mushroom_glade",
+  "autumn_orchard",
+  "volcanic_canyon",
+  "crystal_cavern",
 ];
 
 const WEATHER_FOR_BACKDROP: Record<BackdropId, WeatherEffect> = {
@@ -182,7 +188,24 @@ const WEATHER_FOR_BACKDROP: Record<BackdropId, WeatherEffect> = {
   desert_oasis: "none",
   library_attic: "fireflies",
   underwater_reef: "bubbles",
+  cherry_blossom: "petals",
+  floating_islands: "stars",
+  mushroom_glade: "fireflies",
+  autumn_orchard: "petals",
+  volcanic_canyon: "fireflies",
+  crystal_cavern: "stars",
 };
+
+const SCENE_TYPES_CYCLE = [
+  "classic",
+  "split_dialogue",
+  "spotlight",
+  "panorama",
+  "vignette",
+  "comic_panels",
+  "close_up",
+  "title_chapter",
+] as const;
 
 const MOTIONS: CameraMotion[] = ["zoom_in", "pan_right", "zoom_out", "pan_left", "gentle_float"];
 const MOODS: StoryMood[] = ["calm", "curious", "warm", "joyful", "mysterious", "brave"];
@@ -233,6 +256,12 @@ export function splitStoryTextIntoPages(
     else if (/reef|fish|coral|underwater/.test(lower)) backdrop = "underwater_reef";
     else if (/desert|sand|oasis|camel/.test(lower)) backdrop = "desert_oasis";
     else if (/book|library|attic|shelf/.test(lower)) backdrop = "library_attic";
+    else if (/sakura|blossom|cherry|petal/.test(lower)) backdrop = "cherry_blossom";
+    else if (/island|floating|skyship|waterfall/.test(lower)) backdrop = "floating_islands";
+    else if (/mushroom|toadstool|glade|moss/.test(lower)) backdrop = "mushroom_glade";
+    else if (/autumn|harvest|apple|orchard|maple/.test(lower)) backdrop = "autumn_orchard";
+    else if (/canyon|mesa|volcano|amber/.test(lower)) backdrop = "volcanic_canyon";
+    else if (/crystal|cavern|cave|gem/.test(lower)) backdrop = "crystal_cavern";
 
     return {
       id: `page_${Date.now()}_${index}`,
@@ -243,6 +272,7 @@ export function splitStoryTextIntoPages(
       dialogueCharacterId: null,
       dialogueLine: "",
       backdrop,
+      sceneType: SCENE_TYPES_CYCLE[index % SCENE_TYPES_CYCLE.length],
       mood: MOODS[index % MOODS.length],
       weather: WEATHER_FOR_BACKDROP[backdrop],
       cameraMotion: MOTIONS[index % MOTIONS.length],
